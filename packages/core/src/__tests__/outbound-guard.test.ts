@@ -33,6 +33,28 @@ describe('scanOutboundEmail', () => {
     expect(result.warnings).toHaveLength(0);
   });
 
+  it('skips scanning for caller-configured internal domains', () => {
+    const result = scanOutboundEmail(
+      {
+        to: 'agent@internal.example',
+        text: 'Here is the password: secret123 and SSN 123-45-6789',
+      },
+      ['localhost', 'internal.example'],
+    );
+    expect(result.warnings).toHaveLength(0);
+  });
+
+  it('still scans recipients whose domain is not in the internal list', () => {
+    const result = scanOutboundEmail(
+      {
+        to: 'user@external.com',
+        text: 'Here is the password: secret123 and SSN 123-45-6789',
+      },
+      ['localhost', 'internal.example'],
+    );
+    expect(result.warnings.length).toBeGreaterThan(0);
+  });
+
   it('scans when any recipient is external (mixed)', () => {
     const result = scanOutboundEmail({
       to: ['agent@localhost', 'user@example.com'],

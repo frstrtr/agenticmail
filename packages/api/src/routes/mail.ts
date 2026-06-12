@@ -811,6 +811,15 @@ export function createMailRoutes(accountManager: AccountManager, config: Agentic
       let outboundSummary: string | undefined;
 
       if (!(allowSensitive && req.isMaster)) {
+        // Internal domains exempt from outbound scanning (agent-to-agent). 'localhost' is always
+        // internal; self-hosted deployments add their own via AGENTMAIL_INTERNAL_DOMAINS (CSV).
+        const internalDomains = [
+          'localhost',
+          ...(process.env.AGENTMAIL_INTERNAL_DOMAINS ?? '')
+            .split(',')
+            .map(d => d.trim().toLowerCase())
+            .filter(Boolean),
+        ];
         const scanResult = scanOutboundEmail({
           to: Array.isArray(to) ? to.join(', ') : to,
           subject,
@@ -824,7 +833,7 @@ export function createMailRoutes(accountManager: AccountManager, config: Agentic
                 encoding: a.encoding,
               }))
             : undefined,
-        });
+        }, internalDomains);
 
         if (scanResult.blocked) {
           // Store in pending queue for human-in-the-loop approval

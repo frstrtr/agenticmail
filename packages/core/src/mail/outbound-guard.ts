@@ -474,15 +474,24 @@ function getAttachmentText(content: string | Buffer | undefined, encoding?: stri
 
 /**
  * Scans outgoing email content for sensitive data (PII, credentials, system info, owner privacy).
- * Skips scanning entirely if ALL recipients are @localhost (internal agent-to-agent communication).
+ * Skips scanning entirely if ALL recipients are on an internal domain (agent-to-agent communication).
+ *
+ * @param input           the outbound email to scan
+ * @param internalDomains  exact domains treated as internal (scan-exempt). Defaults to ['localhost'].
+ *   Self-hosted deployments may widen this (e.g. from an AGENTMAIL_INTERNAL_DOMAINS env var, parsed
+ *   by the caller) to exempt their own internal domain. Matched by exact, case-insensitive equality.
  */
-export function scanOutboundEmail(input: OutboundScanInput): OutboundScanResult {
+export function scanOutboundEmail(
+  input: OutboundScanInput,
+  internalDomains: readonly string[] = ['localhost'],
+): OutboundScanResult {
   const recipients = Array.isArray(input.to) ? input.to : [input.to];
-  // Strict check: extract domain part after @ and compare exactly to 'localhost'
-  // to prevent @evil.localhost or @sub.localhost.com from bypassing the guard
+  // Strict check: extract the domain after @ and compare by exact, case-insensitive equality to an
+  // internal domain, to prevent @evil.localhost or @sub.localhost.com from bypassing the guard
+  const internalSet = new Set(internalDomains.map(d => d.toLowerCase()));
   const allInternal = recipients.every(r => {
     const domain = r.split('@').pop()?.toLowerCase();
-    return domain === 'localhost';
+    return domain !== undefined && internalSet.has(domain);
   });
 
   if (allInternal) {
